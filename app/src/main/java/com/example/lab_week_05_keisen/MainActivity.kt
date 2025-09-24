@@ -3,6 +3,7 @@ package com.example.lab_week_05_keisen
 import android.os.Bundle
 import android.util.Log
 import android.view.View
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -18,31 +19,34 @@ import retrofit2.converter.moshi.MoshiConverterFactory
 
 class MainActivity : AppCompatActivity() {
 
-    // Retrofit instance
     private val retrofit by lazy {
         Retrofit.Builder()
             .baseUrl("https://api.thecatapi.com/v1/")
-            .addConverterFactory(MoshiConverterFactory.create()) // pakai Moshi buat parsing JSON
+            .addConverterFactory(MoshiConverterFactory.create())
             .build()
     }
 
-    // CatApiService instance
     private val catApiService by lazy {
         retrofit.create(CatApiService::class.java)
     }
 
-    // Akan di-inisialisasi setelah setContentView
-    private lateinit var apiResponseView: TextView
+    private val apiResponseView: TextView by lazy {
+        findViewById(R.id.api_response)
+    }
+
+    private val imageResultView: ImageView by lazy {
+        findViewById(R.id.image_result)
+    }
+
+    private val imageLoader: ImageLoader by lazy {
+        GlideLoader(this)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
 
-        // inisialisasi TextView setelah layout di-set
-        apiResponseView = findViewById(R.id.api_response)
-
-        // atur padding untuk system bar (status bar, navigation bar)
         val rootView: View = findViewById(android.R.id.content)
         ViewCompat.setOnApplyWindowInsetsListener(rootView) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -50,7 +54,6 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
-        // panggil API
         getCatImageResponse()
     }
 
@@ -66,10 +69,14 @@ class MainActivity : AppCompatActivity() {
                 response: Response<List<ImageData>>
             ) {
                 if (response.isSuccessful) {
-                    val imageList = response.body()
-                    val firstImage = imageList?.firstOrNull()?.imageUrl ?: "No URL"
-                    apiResponseView.text =
-                        getString(R.string.image_placeholder, firstImage)
+                    val image = response.body()
+                    val firstImage = image?.firstOrNull()?.imageUrl.orEmpty()
+                    if (firstImage.isNotBlank()) {
+                        imageLoader.loadImage(firstImage, imageResultView)
+                    } else {
+                        Log.d(MAIN_ACTIVITY, "Missing image URL")
+                    }
+                    apiResponseView.text = getString(R.string.image_placeholder, firstImage)
                 } else {
                     Log.e(
                         MAIN_ACTIVITY,
@@ -80,6 +87,7 @@ class MainActivity : AppCompatActivity() {
             }
         })
     }
+
 
     companion object {
         const val MAIN_ACTIVITY = "MAIN_ACTIVITY"
